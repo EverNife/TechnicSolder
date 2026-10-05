@@ -76,8 +76,10 @@ PYTHONIOENCODING=utf-8 python import_build.py <modpack-slug> <build-version>
 
 - Both Solders throttle the API at **60 requests a minute**; the script sleeps on `429` for the
   `Retry-After` seconds. Archive downloads (`/mods/...`) are not throttled.
-- The new Solder caches a missing build for 1 minute and a modpack for 5; a `GET` right after a
-  create can still answer 404. The script tolerates it; manual checks may need to wait.
+- The new Solder caches a missing build for 1 minute and a modpack, with its build list, for 5;
+  the build route reads that modpack cache, so a build created right after its modpack answers
+  `GET` 404 for up to ~6 minutes (an empty build hits this, nothing runs in between). The script
+  waits it out and takes a `422 already exists` on create as done; manual checks may need to wait.
 - **Cloudflare caches a 404 for `/mods/*.zip`** (seen with `cf-cache-status: HIT`, `max-age=14400`).
   Never request a mirror URL before its file is uploaded; to check one, add a unique query string
   (`?probe=<random>`). A poisoned URL heals by itself in about 5 minutes (or purge it in the Cloudflare panel).
@@ -95,3 +97,11 @@ PYTHONIOENCODING=utf-8 python import_build.py <modpack-slug> <build-version>
 | 2026-10-04 | finalcraft-pokeborn | 2.4.6 | 20/20; `pixelmon` (375 MB) and `resourcepacks finalcraft-pixelmon-ost` (118 MB) sent in parts; resourcepacks customnpcs split to `resourcepacks-customnpcs-1-12-2` |
 | 2026-10-04 | finalcraft-pokeborn | 3.0.5 | 14/14; `pixelmon` (376 MB) sent in parts |
 | 2026-10-04 | finalcraft-mod-pack-30 | 3.0.2b | 81/83; `actuallyadditions 1.12.2-r146` and `backpacksplus 1.12.2-3.5.5` missing on the old server |
+| 2026-10-04 | finalcraft-lite | 1.1 | 40/40; customnpcs split to `customnpcs-finalcraft-hardcore-1-9` |
+| 2026-10-04 | finalcraft-modpack-ideal | 2.1.7e | 82/82; customnpcs split to `customnpcs-resourcepack-v20` |
+| 2026-10-04 | horizonmc-quantum2 | 3.0.5d | 46/47; `actuallyadditions 1.12.2-r140` missing on the old server |
+| 2026-10-04 | horizonmc-classic3 | 2.3 | 67/68; `extratic 1.7.10-1.4.6` missing on the old server |
+| 2026-10-04 | finalcraft-dragon-block-c | 1.2.6c | 27/27; customnpcs split to `customnpcs-resourcepack-v20` |
+| 2026-10-04 | finalcraft-survivalz | 1.0.6b | 20/20; splits to `customnpcs-resourcepack-v22` and `finalcraft-decimation-configs-v4` |
+| 2026-10-04 | finalcraft-skyhorizon | 1.2.2k | 95/95; customnpcs split to `customnpcs-1-12-2-05jul20` |
+| 2026-10-04 | finalcraft-creativity | 1.0.1 | 0/0; empty on the old server too |

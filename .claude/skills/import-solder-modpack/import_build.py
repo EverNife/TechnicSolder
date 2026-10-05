@@ -145,7 +145,11 @@ def ensure_build(slug: str, version: str, src_build: dict, dry: bool) -> None:
             body[dst_key] = src_build[src_key]
     print(f"+ build {slug} {version} {body}")
     if not dry:
-        must(*call("POST", f"{DST}/api/modpack/{q(slug)}/build", auth=True, body=body), f"create build {version}")
+        status, answer = call("POST", f"{DST}/api/modpack/{q(slug)}/build", auth=True, body=body)
+        if status == 422 and "already exists" in str(answer):
+            print("  (already created; the GET above was a cached 404)")
+            return
+        must(status, answer, f"create build {version}")
 
 
 def ensure_mod(mod: dict, dry: bool) -> None:
@@ -286,7 +290,15 @@ def main() -> None:
     if a.dry_run:
         return
 
-    final = must(*call("GET", f"{DST}/api/modpack/{q(a.modpack)}/{q(a.build)}", auth=True), "re-read build")
+    # The build route reads the modpack (and its build list) from a 5-minute cache, plus a
+    # 1-minute missing-build cache; a build created moments ago (nothing to import in between)
+    # answers 404 until both expire.
+    for _ in range(45):
+        status, final = call("GET", f"{DST}/api/modpack/{q(a.modpack)}/{q(a.build)}", auth=True)
+        if status != 404:
+            break
+        time.sleep(10)
+    final = must(status, final, "re-read build")
     want = {(m["name"], m["version"], m["md5"]) for m in mods}
     got = {(m["name"], m["version"], m["md5"]) for m in final["mods"]}
     missing = want - got
