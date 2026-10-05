@@ -166,6 +166,9 @@ def ensure_mod(mod: dict, dry: bool) -> None:
 
 
 def served(url: str) -> bool:
+    # Cloudflare caches a 404 for a .zip; asking for the bare URL before the file exists would
+    # keep serving that 404 to launchers for hours. A unique query string never hits the cache.
+    url = f"{url}?probe={uuid.uuid4().hex}"
     try:
         urllib.request.urlopen(urllib.request.Request(url, method="HEAD", headers=UA), timeout=60).close()
         return True

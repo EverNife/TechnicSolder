@@ -78,6 +78,9 @@ PYTHONIOENCODING=utf-8 python import_build.py <modpack-slug> <build-version>
   `Retry-After` seconds. Archive downloads (`/mods/...`) are not throttled.
 - The new Solder caches a missing build for 1 minute and a modpack for 5; a `GET` right after a
   create can still answer 404. The script tolerates it; manual checks may need to wait.
+- **Cloudflare caches a 404 for `/mods/*.zip`** (seen with `cf-cache-status: HIT`, `max-age=14400`).
+  Never request a mirror URL before its file is uploaded; to check one, add a unique query string
+  (`?probe=<random>`). A poisoned URL heals by itself in about 5 minutes (or purge it in the Cloudflare panel).
 - `DELETE /api/mod/...` removes database rows only; the archive stays on disk in the mods volume.
 - Checking many archive URLs: use Python `HEAD` requests. `curl -r 0-0 -o NUL` in Git Bash answers
   `000` for every URL and looks like the whole server is gone.
@@ -89,6 +92,6 @@ PYTHONIOENCODING=utf-8 python import_build.py <modpack-slug> <build-version>
 | 2026-10-04 | twing-sky | 4.0.14 | 93/93; customnpcs resourcepack split to `customnpcs-resourcepack-v20` |
 | 2026-10-04 | twing-sky | 5.5.4 | 104/104 |
 | 2026-10-04 | finalcraft-pokeborn | 1.2.4b | 7/7 |
-| 2026-10-04 | finalcraft-pokeborn | 2.4.6 | 20/20; `pixelmon` (375 MB) and `resourcepacks finalcraft-pixelmon-ost` (118 MB) need the host copy; resourcepacks customnpcs split to `resourcepacks-customnpcs-1-12-2` |
-| 2026-10-04 | finalcraft-pokeborn | 3.0.5 | 14/14; `pixelmon` (376 MB) needs the host copy |
+| 2026-10-04 | finalcraft-pokeborn | 2.4.6 | 20/20; `pixelmon` (375 MB) and `resourcepacks finalcraft-pixelmon-ost` (118 MB) sent in parts; resourcepacks customnpcs split to `resourcepacks-customnpcs-1-12-2` |
+| 2026-10-04 | finalcraft-pokeborn | 3.0.5 | 14/14; `pixelmon` (376 MB) sent in parts |
 | 2026-10-04 | finalcraft-mod-pack-30 | 3.0.2b | 81/83; `actuallyadditions 1.12.2-r146` and `backpacksplus 1.12.2-3.5.5` missing on the old server |
