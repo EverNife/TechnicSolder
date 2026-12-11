@@ -79,7 +79,7 @@ PYTHONIOENCODING=utf-8 python import_build.py <modpack-slug> <build-version>
 - The new Solder caches a missing build for 1 minute and a modpack, with its build list, for 5;
   the build route reads that modpack cache, so a build created right after its modpack answers
   `GET` 404 for up to ~6 minutes (an empty build hits this, nothing runs in between). The script
-  waits it out and takes a `422 already exists` on create as done; manual checks may need to wait.
+  waits it out and takes a `422 ... already been taken` on create as done; manual checks may need to wait.
 - **Cloudflare caches a 404 for `/mods/*.zip`** (seen with `cf-cache-status: HIT`, `max-age=14400`).
   Never request a mirror URL before its file is uploaded; to check one, add a unique query string
   (`?probe=<random>`). A poisoned URL heals by itself in about 5 minutes (or purge it in the Cloudflare panel).

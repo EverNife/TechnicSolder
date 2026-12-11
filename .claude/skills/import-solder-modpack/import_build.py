@@ -146,7 +146,7 @@ def ensure_build(slug: str, version: str, src_build: dict, dry: bool) -> None:
     print(f"+ build {slug} {version} {body}")
     if not dry:
         status, answer = call("POST", f"{DST}/api/modpack/{q(slug)}/build", auth=True, body=body)
-        if status == 422 and "already exists" in str(answer):
+        if status == 422 and "already been taken" in str(answer):
             print("  (already created; the GET above was a cached 404)")
             return
         must(status, answer, f"create build {version}")
