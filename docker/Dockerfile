@@ -1,13 +1,13 @@
-FROM node:24.20.0-slim@sha256:ba849c60be29959425b8734d57b8b4b7d56f98edd9504c9af091d5281095a71e AS assets
+FROM node:26.14.0-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389 AS assets
 
 WORKDIR /app
-COPY package.json ./
-RUN npm install
+COPY package.json package-lock.json .npmrc ./
+RUN npm ci
 COPY vite.config.js ./
 COPY resources/ resources/
 RUN npm run build
 
-FROM php:8.5-fpm@sha256:14e08327efdcb7bb53f249b7f7c9ab50791f9ae77bae3585303d48a5d5a7409a
+FROM php:8.5-fpm@sha256:d553ecd923f2c205b416b0823015d9dc1553ac6f45cc9eda534eccb5fa7fd1d9 AS runtime
 
 RUN apt-get update && apt-get install -y \
         unzip \
@@ -20,8 +20,19 @@ RUN apt-get update && apt-get install -y \
     && echo 'memory_limit = 256M' > /usr/local/etc/php/conf.d/memory.ini \
     && printf 'upload_max_filesize = 110M\npost_max_size = 112M\n' > /usr/local/etc/php/conf.d/uploads.ini
 
-COPY --from=composer:2.10.3@sha256:a5f59b9fd2faf31218632be4809dc6491761085e8064c31dc3b84378c48c248b /usr/bin/composer /usr/bin/composer
+COPY --from=composer:2.11.2@sha256:cd3a90dc5624c59a2f9ddf80dad08569f06416db31de519024f249d63bca554b /usr/bin/composer /usr/bin/composer
 
 WORKDIR /var/www/html
+
+FROM runtime AS ci
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        git \
+        openssh-client \
+        jq \
+        python3 \
+    && rm -rf /var/lib/apt/lists/*
+
+FROM runtime AS app
 
 COPY --from=assets /app/public/build /opt/solder-assets/build

@@ -11,12 +11,18 @@
   ],
   "configMigration": true,
   "rangeStrategy": "bump",
-  "minimumReleaseAge": "7 days",
+  "minimumReleaseAge": "3 days",
   "packageRules": [
     {
       "matchManagers": ["composer"],
       "matchDepNames": ["php"],
       "enabled": false
+    },
+    {
+      "description": "Keep the PHP runtime on 8.5",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["php"],
+      "allowedVersions": "<8.6"
     },
     {
       "description": "Group all non-major updates into a single PR",

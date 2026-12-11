@@ -4,6 +4,71 @@ All notable changes to Technic Solder will be documented in this file.
 
 ## [Unreleased]
 
+## [1.5.5] - 2026-12-11
+
+### Changed
+
+- Updated Laravel, Guzzle, Alpine.js and Vite, and refreshed the development container images.
+- Production releases and daily dependency refreshes now run in private Woodpecker CI.
+
+## [1.5.4] - 2026-12-03
+
+### Changed
+
+- Renamed “Hide Modpack” to “Unlist modpack” and clarified that unlisted packs remain accessible by slug unless also private. The API field remains `hidden`.
+- Builds are checked for valid recorded package metadata before publication and when editing published builds. These checks do not contact external storage or guarantee archive availability.
+- Added database integrity constraints for mod versions, builds, and their assignments. **Before upgrading, back up the database and pause all writers.** Migration stops on duplicate or orphaned records without deleting or merging them; resolve reported conflicts before retrying. See the [updating guide](docs/guides/updating.md).
+- Production releases now deploy through GitHub Actions with tested dependency lockfiles, with daily dependency refreshes.
+
+### Fixed
+
+- Mod version choices now sort naturally, highest first.
+- Table page sizes and dashboard panel expansion states are remembered in browser storage.
+- New builds default to the newest existing build's Minecraft version while preserving selections after validation errors.
+- Mods can no longer be deleted while any of their versions are used by a build.
+- Single and batch mod-version replacements are atomic and reject missing versions, stale assignments, and replacements belonging to another mod.
+- Mod and version validation is consistent between the UI and API, and metadata edits invalidate affected build manifests.
+- Failed build cloning no longer leaves an empty build behind; published clones must pass publication validation.
+- Publication failures restore the checkbox state and show the validation error; blocked mod deletion displays its reason.
+
+## [1.5.3] - 2026-12-03
+
+### Changed
+
+- Frontend development and asset builds now require Node.js 26 LTS, with a pinned Node.js 26.13.1 slim Docker build image.
+- Updated PHP and frontend dependencies, including Laravel 13.44.1, Guzzle 8.6.0, Fontaine 1.1.0, and Vite 8.3.8.
+- Updated Composer, nginx, PostgreSQL, and Valkey container images. Rebuild and recreate containers to apply the updates; the PHP runtime remains on 8.5.
+- Added PHP 8.6 to the test matrix alongside PHP 8.4 and 8.5.
+
+### Fixed
+
+- Preserved remote checksum network and timeout diagnostics with Guzzle 8, and report incomplete response bodies as failures instead of returning a checksum.
+
+## [1.5.2] - 2026-10-27
+
+### Security
+
+- Updated the pinned Node.js, nginx, Redis, and Valkey images to security-fixed releases and the documentation build to Python 3.15.2. Rebuild and recreate containers to apply the image updates.
+
+### Changed
+
+- Updated Laravel to 13.38.0, Guzzle to 7.16.0, PHPUnit to 12.5.40, and PostCSS to 8.5.31 while retaining PHP 8.4 compatibility and the seven-day cooldown for non-security updates.
+- Updated Docker images to Node.js 24.22.1, nginx 1.31.7, Redis 8.10.3, and Valkey 9.1.3.
+- Docker frontend builds now use the npm lockfile and repository npm settings with `npm ci`, preventing unreviewed dependency resolution and preserving disabled lifecycle scripts.
+
+## [1.5.1] - 2026-10-22
+
+### Security
+
+- Updated the pinned PHP 8.5 FPM Docker image to PHP 8.5.12 to fix CVE-2026-109618 and CVE-2026-109619. Rebuild and recreate containers to apply the update. The pinned image does not currently include riscv64.
+- Updated Vite and source-map-js to resolve reported frontend dependency vulnerabilities.
+
+### Changed
+
+- Updated PHP dependency requirements, including Laravel 13.36, Fortify 1.41, Debugbar 4.4.4, Larastan 3.13, Boost 2.10.3, and PHPUnit 12.5.39; clarified model types for static analysis.
+- Updated Alpine.js to 3.17.4, Fontaine to 0.8.2, and Vite to 8.3.4, and refreshed the npm lockfile.
+- Updated the Node Docker image to 24.21.0, refreshed Composer, nginx, PostgreSQL, Redis, and Valkey image digests, and updated the documentation build to Python 3.15.0.
+
 ## [1.5.0] - 2026-09-20
 
 ### Added
@@ -226,6 +291,11 @@ All notable changes to Technic Solder will be documented in this file.
 - Error message display for invalid 2FA recovery codes
 - Sidebar overflow when modpack list is long
 
+[1.5.5]: https://github.com/TechnicPack/TechnicSolder/compare/v1.5.4...v1.5.5
+[1.5.4]: https://github.com/TechnicPack/TechnicSolder/compare/v1.5.3...v1.5.4
+[1.5.3]: https://github.com/TechnicPack/TechnicSolder/compare/v1.5.2...v1.5.3
+[1.5.2]: https://github.com/TechnicPack/TechnicSolder/compare/v1.5.1...v1.5.2
+[1.5.1]: https://github.com/TechnicPack/TechnicSolder/compare/v1.5.0...v1.5.1
 [1.5.0]: https://github.com/TechnicPack/TechnicSolder/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/TechnicPack/TechnicSolder/compare/v1.3.1...v1.4.0
 [1.3.1]: https://github.com/TechnicPack/TechnicSolder/compare/v1.3.0...v1.3.1

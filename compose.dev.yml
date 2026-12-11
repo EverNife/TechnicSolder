@@ -7,7 +7,7 @@ name: technicsolder-dev
 
 services:
   nginx:
-    image: nginx:1.31.6@sha256:f6ee2eff6bc131ec351c3c70e95c146fa12b2eb4426954e5279bbda36740667e
+    image: nginx:1.31.10@sha256:a786635fd3c7b9a57ea089ab1c0713e510f3b548b65fe699ce3d59e4a926b37e
     depends_on:
       - solder
     ports:
@@ -33,7 +33,7 @@ services:
     command: ["/bin/bash", "/var/www/html/docker/dev-entrypoint.sh"]
 
   postgres:
-    image: postgres:18.6@sha256:4ef4dbc939d61acea57712655ddb4b4ab27419c913f94cca0cd57cb3ea3c2280
+    image: postgres:18.7@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
     # Let host-run SolderJS share this database without exposing it to the LAN.
     # Port 5434 avoids SolderJS's isolated integration-test PostgreSQL on 5433.
     ports:
@@ -51,7 +51,7 @@ services:
       retries: 10
 
   redis:
-    image: redis:8.10.1@sha256:298e5b3bc566bade82f46ad5511777a4a07a294097ce16ada2f6a42be5239df5
+    image: redis:8.12.0@sha256:56a1737794e36c3ebe8a4544a8ab421af3ab1a6488fb2238aec228c404933fed
     # Let host-run SolderJS use Redis without exposing it to the LAN.
     # Port 6381 avoids SolderJS's isolated integration-test Redis on 6380.
     ports:

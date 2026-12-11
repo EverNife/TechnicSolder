@@ -61,6 +61,23 @@ window.slugify = (text) => {
         .replace(/^-+|-+$/g, '')
 }
 
+Alpine.data('dashboardPanel', (name) => ({
+    open: true,
+
+    init() {
+        const storageKey = 'dashboardPanel:' + name;
+        try {
+            this.open = localStorage.getItem(storageKey) !== 'false';
+        } catch (e) {}
+
+        this.$watch('open', (open) => {
+            try {
+                localStorage.setItem(storageKey, String(open));
+            } catch (e) {}
+        });
+    },
+}));
+
 // Data-driven DataTable component: sort, filter, paginate.
 // Rows are passed as a JSON array. Computed getters (filtered → sorted → paged)
 // drive an x-for template — no DOM manipulation needed.
@@ -83,13 +100,21 @@ Alpine.data('dataTable', (config = {}) => ({
         const stored = localStorage.getItem(this.storageKey);
         if (stored) {
             try {
-                const { sortKey, sortDir } = JSON.parse(stored);
+                const { sortKey, sortDir, pageSize } = JSON.parse(stored);
                 if (sortKey && this.rows.length > 0 && sortKey in this.rows[0]) {
                     this.sortKey = sortKey;
                     this.sortDir = sortDir || 'asc';
                 }
+                if (Number.isSafeInteger(pageSize) && pageSize > 0) {
+                    this.pageSize = pageSize;
+                }
             } catch (e) {}
         }
+
+        this.$watch('pageSize', () => {
+            this.page = 1;
+            this.savePreferences();
+        });
     },
 
     sort(key) {
@@ -100,7 +125,15 @@ Alpine.data('dataTable', (config = {}) => ({
             this.sortDir = 'asc';
         }
         this.page = 1;
-        localStorage.setItem(this.storageKey, JSON.stringify({ sortKey: this.sortKey, sortDir: this.sortDir }));
+        this.savePreferences();
+    },
+
+    savePreferences() {
+        localStorage.setItem(this.storageKey, JSON.stringify({
+            sortKey: this.sortKey,
+            sortDir: this.sortDir,
+            pageSize: this.pageSize,
+        }));
     },
 
     get filtered() {

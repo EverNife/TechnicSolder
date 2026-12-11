@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Models\UserPermission;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
@@ -233,6 +234,29 @@ final class ModUploadTest extends TestCase
 
         $this->assertSame([], $this->filesUnderBase());
         $this->assertSame([$this->base.DIRECTORY_SEPARATOR.'repo'], File::directories($this->base));
+    }
+
+    public function test_api_rejects_a_version_name_the_catalog_refuses_and_writes_nothing(): void
+    {
+        $this->upload('testmod', '1.0%20beta', ['file' => UploadedFile::fake()->createWithContent('a.zip', $this->zipContent())])
+            ->assertStatus(422)
+            ->assertJsonStructure(['error' => ['version']]);
+
+        $this->assertSame([], $this->filesUnderBase());
+        $this->assertDatabaseMissing('modversions', ['version' => '1.0 beta']);
+    }
+
+    public function test_api_replaced_archive_drops_the_cached_manifest_of_builds_using_it(): void
+    {
+        $version = Modversion::where('version', '1.0')->whereHas('mod', fn ($q) => $q->where('name', 'testmod'))->firstOrFail();
+        $build = $version->builds()->with('modpack')->firstOrFail();
+        $manifestKey = 'modpack:'.$build->modpack->slug.':build:'.$build->version;
+        Cache::put($manifestKey, 'cached');
+
+        $this->upload('testmod', '1.0', ['file' => UploadedFile::fake()->createWithContent('a.zip', $this->zipContent())])
+            ->assertStatus(200);
+
+        $this->assertFalse(Cache::has($manifestKey));
     }
 
     public function test_api_rejects_unsafe_mod_name(): void
