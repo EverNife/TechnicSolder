@@ -87,6 +87,21 @@ PYTHONIOENCODING=utf-8 python import_build.py <modpack-slug> <build-version>
 - Checking many archive URLs: use Python `HEAD` requests. `curl -r 0-0 -o NUL` in Git Bash answers
   `000` for every URL and looks like the whole server is gone.
 
+## Names changed after import
+
+Solder 1.5.4 refuses a mod name that is not a slug and a version name outside `[A-Za-z0-9._+-]`,
+on create and on every edit of a published build holding one. These entries were renamed in the
+new Solder on 2026-12-11 (same archives, same md5); a build of the old Solder that still carries
+the old name answers `422` on import until the script maps it:
+
+| Mod | Old | New |
+|-----|-----|-----|
+| `servers.dat` (the mod itself) | `servers.dat` | `servers-dat` |
+| `customnpcs` | `1.7.10d(29oct17)` | `1.7.10d-29oct17` |
+| `customnpcs-1-12-2-05jul20` | `1.12.2-(05Jul20)` | `1.12.2-05Jul20` |
+| `gardenofglass` | `1.7.10-sqrt(-1)` | `1.7.10-sqrt-1` |
+| `reauth` | `[1.7.10]-3.2` | `1.7.10-3.2` |
+
 ## Log of imports
 
 | Date | Modpack | Build | Result |
