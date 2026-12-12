@@ -182,8 +182,8 @@ Committing does not authorize pushing. Ask, and wait for a clear yes.
 Before pushing, take a baseline of the live site so a regression is attributable:
 
 ```bash
-curl -s https://solder.finaltech.com.br/api/        # current version
-curl -s -o NUL -w "%{http_code}\n" https://solder.finaltech.com.br/login
+curl -s https://solder.finalcraft.com.br/api/        # current version
+curl -s -o NUL -w "%{http_code}\n" https://solder.finalcraft.com.br/login
 ```
 
 If the merge brings a migration, the dump of step 5 is the backup: take it (or keep the last one)
@@ -217,8 +217,9 @@ Done means all of these hold:
 
 - Compose service `solder`, appName **`solder-kolzij`**, composeId `NvxCWYG4TD2K4DcIZbt0F`; managed
   Postgres `solder-db`, appName `solder-db-e3yvlx` (that appName *is* the internal `DB_HOST`).
-  Domain `solder.finaltech.com.br` (behind Cloudflare: requests over 100 MB are cut).
-  The old Solder at `solder.finalcraft.com.br` is a different server - do not confuse the two.
+  Domain `solder.finalcraft.com.br` (behind Cloudflare: requests over 100 MB are cut); the Technic
+  platform points every pack there. It moved from `solder.finaltech.com.br` on 2026-12-12, when the
+  old Solder lost the name - changing the host again means `APP_URL` and `SOLDER_MIRROR_URL` too.
 - The service's **Command** field holds
   `compose -p solder-kolzij -f ./compose.yml up -d --build --remove-orphans --force-recreate`.
   It lives in the panel, not in git. Without `--force-recreate`, containers that keep their config

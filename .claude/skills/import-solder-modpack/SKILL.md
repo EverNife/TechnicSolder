@@ -1,9 +1,13 @@
 ---
 name: import-solder-modpack
-description: Copy modpack builds, as is, from the old Solder (solder.finalcraft.com.br) to the new one (solder.finaltech.com.br) - modpack, build, mods, mod versions and their archives - one build at a time. Use for "importa a versão X do modpack Y", "traz o modpack do solder antigo", "migra a build", "importa a última de cada major", or any copy of modpacks/builds between two Solder instances.
+description: Copy modpack builds, as is, from the old Solder (0.12.x, no hostname since 2026-12-12) to the new one (solder.finalcraft.com.br) - modpack, build, mods, mod versions and their archives - one build at a time. Use for "importa a versão X do modpack Y", "traz o modpack do solder antigo", "migra a build", "importa a última de cada major", or any copy of modpacks/builds between two Solder instances.
 ---
 
 # Import a modpack build from the old Solder
+
+**Since 2026-12-12 `solder.finalcraft.com.br` serves the new Solder.** The old one no longer has a
+hostname: set `SOLDER_SRC` to wherever it is still reachable, or the script stops. Every pack's
+recommended/latest build was imported before the switch.
 
 The old Solder (0.12.x) is read only through its **public API** (`/api/modpack`, `/api/mod`); the
 new one is written only through its **write API** (docs in `docs/api/write/`). Nothing touches
@@ -28,7 +32,7 @@ PYTHONIOENCODING=utf-8 python latest_per_major.py <modpack-slug> [...]
 ```
 
 Old pack slugs don't match display names (`twing-sky` = Skylords, `finalcraft-pokeborn` = Pixelmon,
-`finalcraft-mod-pack-30` = HardCore); `curl -s https://solder.finalcraft.com.br/api/modpack` lists
+`finalcraft-mod-pack-30` = HardCore); `curl -s $SOLDER_SRC/api/modpack` lists
 them all.
 
 ## Run
@@ -120,3 +124,4 @@ the old name answers `422` on import until the script maps it:
 | 2026-10-04 | finalcraft-survivalz | 1.0.6b | 20/20; splits to `customnpcs-resourcepack-v22` and `finalcraft-decimation-configs-v4` |
 | 2026-10-04 | finalcraft-skyhorizon | 1.2.2k | 95/95; customnpcs split to `customnpcs-1-12-2-05jul20` |
 | 2026-10-04 | finalcraft-creativity | 1.0.1 | 0/0; empty on the old server too |
+| 2026-12-12 | finalcraft-survivalz | 1.0.1c | 17/17; the old Solder's recommended build |

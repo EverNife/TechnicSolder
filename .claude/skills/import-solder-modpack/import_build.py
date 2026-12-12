@@ -22,8 +22,10 @@ import urllib.request
 import uuid
 from pathlib import Path
 
-SRC = os.environ.get("SOLDER_SRC", "https://solder.finalcraft.com.br")
-DST = os.environ.get("SOLDER_DST", "https://solder.finaltech.com.br")
+# Since 2026-12-12 solder.finalcraft.com.br is the new Solder; the old one has no hostname, so the
+# source must be given explicitly.
+SRC = os.environ.get("SOLDER_SRC", "")
+DST = os.environ.get("SOLDER_DST", "https://solder.finalcraft.com.br")
 CACHE = Path(os.environ.get("SOLDER_CACHE", Path.home() / ".solder-import-cache"))
 UA = {"User-Agent": "solder-import/1", "Accept": "application/json"}
 # Cloudflare in front of the new Solder refuses request bodies over 100 MB: archives above
@@ -265,6 +267,8 @@ def main() -> None:
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--limit", type=int, help="import only the first N mods (trial runs)")
     a = ap.parse_args()
+    if not SRC:
+        sys.exit("Set SOLDER_SRC to the old Solder's base URL: solder.finalcraft.com.br now serves the new one.")
 
     src_build = must(*call("GET", f"{SRC}/api/modpack/{q(a.modpack)}/{q(a.build)}"), "read source build")
     split_duplicates(src_build["mods"])
