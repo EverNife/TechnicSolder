@@ -34,9 +34,13 @@ comm -12 <(git diff --name-only upstream/main...HEAD | sort) \
 
 Read the upstream `CHANGELOG.md` entries for the new versions. Flag to the owner:
 
-- **Migrations**: new additive ones are routine (the entrypoint runs `migrate --force` on boot). An
-  **edited or destructive** migration (drop/rename column, data rewrite) means a database backup
-  before deploying (step 6). Ask the owner before going on.
+- **Migrations**: the entrypoint runs `migrate --force` on boot under `set -e`, so a migration that
+  aborts on real data keeps the container from starting. Any new migration is proved on a copy of
+  the production database before the push (step 5). An **edited or destructive** one (drop/rename
+  column, data rewrite) also needs the owner's word before going on.
+- **New validation rules** on names or metadata: rows that already exist may stop passing them
+  (1.5.4 froze every published build holding a mod name with a dot or a version name with
+  brackets). Step 5 measures that on the real data.
 - **New environment variables** in upstream's `compose.yml` / `.env.example` / `config/*.php`.
   Production env lives in the Dokploy panel, not in git; tell the owner which ones to set.
 - **Overlap** with the fork's files (table in section 3).
@@ -51,7 +55,7 @@ git merge --no-ff --no-commit upstream/main
 git diff --name-only --diff-filter=U             # conflicted files
 ```
 
-Resolve with the rules in section 3, `git add` each file, then validate (step 4) **before**
+Resolve with the rules in section 3, `git add` each file, then validate (steps 4 and 5) **before**
 committing. Abort with `git merge --abort` if the merge turns out wrong.
 
 ## 3. What the fork owns - never lose these
@@ -74,7 +78,7 @@ these spots, keep the fork's behaviour and take upstream's other changes around 
 | `docker/default.conf` | `client_max_body_size 112m`; `location /mods/ { alias /var/www/mods/; }` | Upload size; nginx serves the mirror - Solder never serves archives. |
 | `bootstrap/app.php` | `$middleware->trustProxies(at: '*')` | Behind TLS-terminating Traefik; without it redirects drop to `http` and `last_ip` records the proxy. |
 | `compose.dev.yml`, `docs/contributing.md`, `docs/getting-started/docker.md` | Dev stack on `127.0.0.1:8434` | Avoids the common 8080. |
-| `app/Libraries/ModArchiveStore.php`, `ArchiveExistsException.php`, upload actions in `Api/ModversionController` and `ModController`, `routes/api.php` + `routes/web.php` upload routes, `resources/views/mod/view.blade.php`, `docs/api/write/mods.md`, `tests/Feature/ModUploadTest.php` | Mod archive upload (UI + `POST /api/mod/{slug}/{version}/file`) | Fork feature. If upstream refactors these controllers or the mod view, re-apply the upload on top of their version rather than reverting theirs. |
+| `app/Libraries/ModArchiveStore.php`, `ArchiveExistsException.php`, upload actions in `Api/ModversionController` and `ModController`, `routes/api.php` + `routes/web.php` upload routes, `resources/views/mod/view.blade.php`, `docs/api/write/mods.md`, `tests/Feature/ModUploadTest.php` | Mod archive upload (UI + `POST /api/mod/{slug}/{version}/file`) | Fork feature. If upstream refactors these controllers or the mod view, re-apply the upload on top of their version rather than reverting theirs. Since 1.5.4 the upload writes through upstream's `CatalogMutations` (`createVersion` / `updateVersion`), so it follows their validation and cache invalidation. |
 
 Never add the fork's changes to `CHANGELOG.md` - it is upstream's and would conflict every time.
 `.claude/rules/docker.md` (upstream's) still calls `compose.yml` a MariaDB stack; that is stale for
@@ -110,7 +114,59 @@ docker compose -f compose.dev.yml down
 The suite must be fully green, including `tests/Feature/ModUploadTest.php`. Report the real
 `Tests:` line. A red test that upstream also has red is still a finding - say so, do not hide it.
 
-## 5. Commit
+- `composer.lock` is git-ignored, so the local one goes stale: when upstream raised a requirement
+  the solder container dies at boot with `The lock file is not up to date`. Refresh it with
+  `docker compose -f compose.dev.yml run --rm -T --no-deps --entrypoint composer solder update --no-interaction`
+  and start the stack again. Production clones fresh on every deploy and has no lock to go stale.
+- `pint --dirty` fails inside the container (`only available when using Git`): pass the changed
+  files to `./vendor/bin/pint --format agent <files>` instead.
+
+## 5. Prove the migrations on a copy of production
+
+Skip only when the merge brings no migration and no new validation rule. The dev database is
+seeded data; it cannot show what the real rows do.
+
+The dump is read-only and needs no SSH and no published port: `dump_prod_db.py` runs `pg_dump`
+inside the managed Postgres container through the Dokploy panel's terminal websocket, with the API
+key of the Dokploy hub's `.mcp.json` (read inside the script, never printed), and checks the md5 of
+what it saved against the file in the container. `<dokploy-hub>` is the owner's local Dokploy
+folder; its path is in this project's `CLAUDE.md`, which is not committed (this repository is public).
+
+```bash
+SKILL=.claude/skills/sync-with-upstream
+PYTHONIOENCODING=utf-8 python -I $SKILL/dump_prod_db.py <dokploy-hub>/.mcp.json <scratchpad>/prod.sql.gz
+docker compose -f compose.dev.yml up -d              # wait for "ready to handle connections"
+docker compose -f compose.dev.yml exec -T postgres psql -U solder -d postgres -c "CREATE DATABASE solder_prodcopy OWNER solder"
+gunzip -c <scratchpad>/prod.sql.gz | docker compose -f compose.dev.yml exec -T postgres \
+  psql -U solder -d solder_prodcopy -v ON_ERROR_STOP=1 -q
+```
+
+Point one command at the copy with `-e DB_DATABASE=solder_prodcopy` (a real environment variable
+wins over `.env`; the dev database stays untouched):
+
+```bash
+RUN="docker compose -f compose.dev.yml exec -T -e DB_DATABASE=solder_prodcopy solder php artisan"
+$RUN migrate:status                                  # the new migrations show Pending
+$RUN migrate --force -n                              # the proof: DONE, exit 0
+$RUN tinker --execute 'echo DB::connection()->getDatabaseName().PHP_EOL; foreach (App\Models\Build::with("modpack")->orderBy("id")->get() as $b) { DB::beginTransaction(); try { app(App\Actions\BuildMutations::class)->update($b, ["min_memory" => 2048]); echo "OK      ".$b->modpack->slug." ".$b->version.PHP_EOL; } catch (Illuminate\Validation\ValidationException $e) { echo "REFUSED ".$b->modpack->slug." ".$b->version." => ".json_encode($e->errors()).PHP_EOL; } DB::rollBack(); }'
+```
+
+The last line tries a harmless edit on every build, rolled back; it must print the copy's name and
+`OK` for all of them. Compare the row counts of `mods`, `modversions`, `modpacks`, `builds` and
+`build_modversion` before and after the migration: they must not change.
+
+- A migration that aborts names the offending rows. Fix them in production and dump again.
+- A `REFUSED` build holds data the new rules reject. The owner's choice is to **fix the data, not
+  loosen the rule in the fork**: through the write API, upload the archive under an accepted name,
+  move every build to it (`PUT /api/modpack/{slug}/{build}/mod/{mod}`), then delete the old entry
+  (the API refuses to delete a version still in a build, so this order is the only one). Keep a
+  local copy of each archive first, list the renames in the import skill's "Names changed after
+  import" table, then dump again and rerun this step.
+- When done: `DROP DATABASE solder_prodcopy`, and delete the dump from the scratchpad - it holds
+  password hashes and API tokens. Keep the last dump outside the scratchpad until the deploy is
+  validated; it is the backup of step 7.
+
+## 6. Commit
 
 ```bash
 git commit -m "upstream: merge TechnicPack/TechnicSolder vX.Y.Z"
@@ -119,7 +175,7 @@ git commit -m "upstream: merge TechnicPack/TechnicSolder vX.Y.Z"
 Body only when a resolution is not obvious from the diff (e.g. "Drops upstream's pinned MariaDB
 service again; this stack uses the managed Postgres."). Never mention Claude, sessions or specs.
 
-## 6. Push and deploy - only with the owner's explicit go-ahead
+## 7. Push and deploy - only with the owner's explicit go-ahead
 
 Committing does not authorize pushing. Ask, and wait for a clear yes.
 
@@ -130,8 +186,8 @@ curl -s https://solder.finaltech.com.br/api/        # current version
 curl -s -o NUL -w "%{http_code}\n" https://solder.finaltech.com.br/login
 ```
 
-If the merge brings an edited or destructive migration, have the owner take a Postgres backup
-first (Dokploy's database backup or `pg_dump`) - this session has no shell on the server.
+If the merge brings a migration, the dump of step 5 is the backup: take it (or keep the last one)
+right before the push, outside the scratchpad.
 
 Then `git push origin main`. **The push deploys by itself**: the Dokploy compose service uses the
 GitHub App provider with `autoDeploy`. Watch it through the Dokploy MCP:
@@ -142,6 +198,12 @@ GitHub App provider with `autoDeploy`. Watch it through the Dokploy MCP:
 | No entry after ~2 min | `compose-deploy { composeId }` - **not** `compose-redeploy`, which reuses the old clone and reports success without pulling |
 | Build log | `deployment-readLogs { deploymentId }` |
 | Runtime logs | `compose-readLogs { composeId, containerId: "solder-kolzij-solder-1" }` (also `-nginx-1`, `-redis-1`) |
+
+**Read the deploy status as soon as it leaves `running`.** Dokploy deletes the old clone before it
+builds, so a build that fails leaves the old containers mounting an empty directory and the site
+answers nginx `404` until a deploy succeeds. On `error`, read the build log and call
+`compose-deploy` again at once: a transient failure (a truncated `pecl install redis` download kept
+the site down for 12 minutes on the 1.5.5 sync) builds on the retry.
 
 Done means all of these hold:
 
@@ -171,4 +233,5 @@ Done means all of these hold:
 ## Report to the owner
 
 What upstream brought (versions, notable changes), conflicts and how each was resolved, anything
-from the section 3 audit, the real test line, and - if deployed - the live version and checks.
+from the section 3 audit, the real test line, the step 5 result on the production copy (migration
+verdict, row counts, builds refused), and - if deployed - the live version and checks.
